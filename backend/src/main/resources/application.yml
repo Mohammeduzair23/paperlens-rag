@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: paperlens-rag
+  datasource:
+    url: jdbc:postgresql://localhost:5433/paperlens
+    username: paperlens
+    password: paperlens
+  jpa:
+    hibernate:
+      ddl-auto: update
+  ai:
+    ollama:
+      base-url: http://localhost:11434
+      chat:
+        options:
+          model: llama3.2
+      embedding:
+        options:
+          model: nomic-embed-text
+    vectorstore:
+      pgvector:
+        initialize-schema: true
+        dimensions: 768        # nomic-embed-text output size
+        index-type: HNSW
+        distance-type: COSINE_DISTANCE
