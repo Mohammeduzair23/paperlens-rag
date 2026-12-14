@@ -1,6 +1,6 @@
 package com.paperlens.controllers;
 
-import com.paperlens.dto.ChatResponse;
+import com.paperlens.dto.response.ChatResponse;
 import com.paperlens.services.ChatService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
