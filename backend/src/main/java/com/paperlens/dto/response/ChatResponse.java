@@ -1,4 +1,4 @@
-package com.paperlens.dto;
+package com.paperlens.dto.response;
 
 public record ChatResponse(String answer) {
 }

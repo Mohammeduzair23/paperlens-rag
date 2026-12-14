@@ -6,6 +6,8 @@ services:
       POSTGRES_DB: paperlens
       POSTGRES_USER: paperlens
       POSTGRES_PASSWORD: paperlens
+    labels:
+      - "org.springframework.boot.service-connection=postgres"
     ports:
       - "5433:5432"   # 5433 on host so it won't clash with a local Postgres
     volumes:
