@@ -7,12 +7,26 @@ spring:
       max-file-size: 20MB
       max-request-size: 20MB
 
+  mvc:
+    async:
+      request-timeout: 5m   # streamed answers can outlast Tomcat's 30s async default
+
+  threads:
+    virtual:
+      enabled: true   # blocking LLM/embedding calls no longer pin scarce platform threads
+
+  http:
+    client:
+      connect-timeout: 5s
+      read-timeout: 120s   # never hang forever on a stuck Ollama call
+
   datasource:
     url: jdbc:postgresql://localhost:5433/paperlens
     username: paperlens
     password: paperlens
 
   jpa:
+    open-in-view: false   # don't hold a DB connection for the whole request
     hibernate:
       ddl-auto: update
     properties:
@@ -21,6 +35,13 @@ spring:
           time_zone: UTC
 
   ai:
+    retry:
+      max-attempts: 3   # default is 10 attempts with up to 3 minute backoff
+      backoff:
+        initial-interval: 1s
+        multiplier: 2
+        max-interval: 10s
+
     ollama:
       base-url: http://localhost:11434
       chat:
@@ -39,9 +60,17 @@ spring:
         distance-type: COSINE_DISTANCE
 
 app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}   # comma-separated list
   jwt:
-    secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}   # >= 32 chars; override via JWT_SECRET
+    secret: ${JWT_SECRET}   # >= 32 chars; override via JWT_SECRET
     expiration-ms: 3600000   # 1 hour
   rag:
     top-k: 4
     similarity-threshold: 0.5   # cosine similarity 0-1; lower it if valid questions get no answer
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}   # set SWAGGER_ENABLED=false in production
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
