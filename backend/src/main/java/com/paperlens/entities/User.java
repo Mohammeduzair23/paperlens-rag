@@ -6,9 +6,14 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "users") // "user" is a reserved word in PostgreSQL
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED) // required by JPA
 public class User {
 
     @Id
@@ -21,23 +26,8 @@ public class User {
     @Column(nullable = false)
     private String password;
 
-    protected User() {
-    }
-
     public User(String email, String password) {
         this.email = email;
         this.password = password;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getEmail() {
-        return email;
-    }
-
-    public String getPassword() {
-        return password;
     }
 }
