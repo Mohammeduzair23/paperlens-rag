@@ -1,4 +1,6 @@
 package com.paperlens.dto.response;
 
-public record AskResponse(String answer) {
+import java.util.List;
+
+public record AskResponse(String answer, List<String> citations) {
 }

@@ -1,24 +1,25 @@
 package com.paperlens.services;
 
-import com.paperlens.config.RagProperties;
+import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import com.paperlens.dto.response.AskResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.prompt.PromptTemplate;
+import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.ai.document.Document;
-import org.springframework.ai.vectorstore.SearchRequest;
-import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+import reactor.core.publisher.Flux;
 
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * RAG: embed the question and similarity-search the vector store, inject the retrieved
- * chunks into a prompt template, and let the LLM answer from that context only.
+ * RAG orchestration: retrieve relevant chunks, inject them into the prompt template,
+ * and have the LLM answer from that context only (as structured JSON, or as a stream).
  */
 @Slf4j
 @Service
@@ -27,39 +28,93 @@ public class RagService {
 
     static final String NO_ANSWER = "I couldn't find that in the uploaded documents.";
 
+    private static final String PLAIN_TEXT_FORMAT = "Reply with the answer as plain text only. Do not use JSON.";
+
     private static final PromptTemplate PROMPT_TEMPLATE =
             new PromptTemplate(new ClassPathResource("prompts/rag-prompt.st"));
 
-    private final VectorStore vectorStore;
+    /** Maps the LLM's JSON reply onto LlmAnswer (Spring AI structured output). */
+    private static final BeanOutputConverter<LlmAnswer> ANSWER_CONVERTER = new BeanOutputConverter<>(LlmAnswer.class);
+
+    private final RetrievalService retrievalService;
     private final ChatClient chatClient;
-    private final RagProperties ragProperties;
+
+    /** The record the LLM is asked to fill in; kept separate from the API's AskResponse. */
+    record LlmAnswer(
+            @JsonPropertyDescription("The answer to the question, based only on the provided passages") String answer,
+            @JsonPropertyDescription("The source labels of the passages used, copied exactly from their [Source: ...] headers")
+            List<String> citations) {
+    }
 
     public AskResponse ask(String question) {
-        // The vector store embeds the question with the EmbeddingModel before searching.
-        List<Document> chunks = vectorStore.similaritySearch(SearchRequest.builder()
-                .query(question)
-                .topK(ragProperties.topK())
-                .similarityThreshold(ragProperties.similarityThreshold())
-                .build());
-        log.info("RAG retrieval found {} relevant chunk(s) (topK={}, threshold={}, questionLength={})",
-                chunks.size(), ragProperties.topK(), ragProperties.similarityThreshold(), question.length());
-
+        List<Document> chunks = retrievalService.retrieve(question);
         if (chunks.isEmpty()) {
-            return new AskResponse(NO_ANSWER);
+            return noAnswer();
         }
+        String prompt = buildPrompt(question, chunks, ANSWER_CONVERTER.getFormat());
+        String content = chatClient.prompt().user(prompt).call().content();
+        return toResponse(content, sourcesOf(chunks));
+    }
 
-        String prompt = PROMPT_TEMPLATE.render(Map.of(
+    public StreamedAnswer stream(String question) {
+        List<Document> chunks = retrievalService.retrieve(question);
+        if (chunks.isEmpty()) {
+            return new StreamedAnswer(Flux.just(NO_ANSWER), List.of());
+        }
+        String prompt = buildPrompt(question, chunks, PLAIN_TEXT_FORMAT);
+        Flux<String> tokens = chatClient.prompt().user(prompt).stream().content()
+                .doOnError(e -> log.error("LLM streaming failed", e));
+        return new StreamedAnswer(tokens, sourcesOf(chunks));
+    }
+
+    private AskResponse toResponse(String content, List<String> sources) {
+        if (!StringUtils.hasText(content)) {
+            log.warn("LLM returned an empty answer");
+            return noAnswer();
+        }
+        LlmAnswer parsed;
+        try {
+            parsed = ANSWER_CONVERTER.convert(content);
+        } catch (RuntimeException e) {
+            // Small local models sometimes ignore the JSON instructions; degrade instead of failing the request.
+            log.warn("LLM reply was not valid JSON; returning it as plain text");
+            return new AskResponse(content.trim(), sources);
+        }
+        if (parsed == null || !StringUtils.hasText(parsed.answer())
+                || NO_ANSWER.equalsIgnoreCase(parsed.answer().trim())) {
+            return noAnswer();
+        }
+        return new AskResponse(parsed.answer().trim(), validCitations(parsed.citations(), sources));
+    }
+
+    /** Keeps only citations that match a retrieved chunk, so the LLM cannot invent sources. */
+    private List<String> validCitations(List<String> cited, List<String> sources) {
+        if (cited == null) {
+            return sources;
+        }
+        List<String> valid = cited.stream().filter(sources::contains).distinct().toList();
+        return valid.isEmpty() ? sources : valid;
+    }
+
+    private String buildPrompt(String question, List<Document> chunks, String outputFormat) {
+        return PROMPT_TEMPLATE.render(Map.of(
+                "no_answer", NO_ANSWER,
+                "output_format", outputFormat,
                 "context", buildContext(chunks),
                 "question", question));
-        String answer = chatClient.prompt().user(prompt).call().content();
-        log.debug("LLM answered ({} characters)", answer == null ? 0 : answer.length());
-        return new AskResponse(answer);
     }
 
     private String buildContext(List<Document> chunks) {
         return chunks.stream()
-                .map(chunk -> "[Source: %s]%n%s".formatted(
-                        chunk.getMetadata().getOrDefault("filename", "unknown"), chunk.getText()))
+                .map(chunk -> "[Source: %s]\n%s".formatted(RetrievalService.sourceLabel(chunk), chunk.getText()))
                 .collect(Collectors.joining("\n\n---\n\n"));
+    }
+
+    private List<String> sourcesOf(List<Document> chunks) {
+        return chunks.stream().map(RetrievalService::sourceLabel).distinct().toList();
+    }
+
+    private AskResponse noAnswer() {
+        return new AskResponse(NO_ANSWER, List.of());
     }
 }

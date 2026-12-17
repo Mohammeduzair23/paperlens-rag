@@ -1,14 +1,13 @@
 package com.paperlens.config;
 
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
-@EnableConfigurationProperties(RagProperties.class)
-public class RagConfig {
+public class AiConfig {
 
+    /** One shared ChatClient for every service that talks to the LLM. */
     @Bean
     ChatClient chatClient(ChatClient.Builder builder) {
         return builder.build();
