@@ -46,8 +46,8 @@ public class RagService {
             List<String> citations) {
     }
 
-    public AskResponse ask(String question) {
-        List<Document> chunks = retrievalService.retrieve(question);
+    public AskResponse ask(String question, Long userId) {
+        List<Document> chunks = retrievalService.retrieve(question, userId);
         if (chunks.isEmpty()) {
             return noAnswer();
         }
@@ -56,8 +56,8 @@ public class RagService {
         return toResponse(content, sourcesOf(chunks));
     }
 
-    public StreamedAnswer stream(String question) {
-        List<Document> chunks = retrievalService.retrieve(question);
+    public StreamedAnswer stream(String question, Long userId) {
+        List<Document> chunks = retrievalService.retrieve(question, userId);
         if (chunks.isEmpty()) {
             return new StreamedAnswer(Flux.just(NO_ANSWER), List.of());
         }

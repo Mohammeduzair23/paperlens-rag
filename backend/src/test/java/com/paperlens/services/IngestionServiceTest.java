@@ -46,20 +46,22 @@ class IngestionServiceTest {
     void textFileIsChunkedAndStoredWithFilename() {
         var file = new MockMultipartFile("file", "notes.txt", "text/plain", "Spring AI makes RAG easy.".getBytes());
 
-        var response = ingestionService.ingest(file);
+        var response = ingestionService.ingest(file, 15L);
 
         verify(vectorStore).add(captor.capture());
         List<Document> stored = captor.getValue();
         assertEquals(1, stored.size());
         assertEquals("notes.txt", stored.get(0).getMetadata().get(IngestionService.FILENAME_KEY));
         assertEquals(1, response.chunks());
+        assertEquals(15L, stored.get(0).getMetadata()
+                .get(IngestionService.USER_ID_KEY));
     }
 
     @Test
     void reUploadReplacesPreviousChunksBeforeAddingNewOnes() {
         var file = new MockMultipartFile("file", "notes.txt", "text/plain", "Spring AI makes RAG easy.".getBytes());
 
-        ingestionService.ingest(file);
+        ingestionService.ingest(file, 15L);
 
         InOrder order = inOrder(vectorStore);
         order.verify(vectorStore).delete(any(Filter.Expression.class));
@@ -70,8 +72,7 @@ class IngestionServiceTest {
     void pdfFileIsReadAndStored() throws IOException {
         var file = new MockMultipartFile("file", "doc.pdf", "application/pdf", samplePdf("Hello PDF world"));
 
-        ingestionService.ingest(file);
-
+        ingestionService.ingest(file, 15L);
         verify(vectorStore).add(captor.capture());
         assertTrue(captor.getValue().get(0).getText().contains("Hello"));
     }
@@ -80,7 +81,7 @@ class IngestionServiceTest {
     void corruptPdfIsRejectedAsInvalidDocument() {
         var file = new MockMultipartFile("file", "bad.pdf", "application/pdf", "this is not a pdf".getBytes());
 
-        assertThrows(InvalidDocumentException.class, () -> ingestionService.ingest(file));
+        assertThrows(InvalidDocumentException.class, () -> ingestionService.ingest(file, 15L));
         verifyNoInteractions(vectorStore);
     }
 
@@ -88,7 +89,7 @@ class IngestionServiceTest {
     void unsupportedTypeIsRejected() {
         var file = new MockMultipartFile("file", "a.docx", "application/msword", "x".getBytes());
 
-        assertThrows(InvalidDocumentException.class, () -> ingestionService.ingest(file));
+        assertThrows(InvalidDocumentException.class, () -> ingestionService.ingest(file, 15L));
         verifyNoInteractions(vectorStore);
     }
 
@@ -96,7 +97,7 @@ class IngestionServiceTest {
     void emptyFileIsRejected() {
         var file = new MockMultipartFile("file", "empty.txt", "text/plain", new byte[0]);
 
-        assertThrows(InvalidDocumentException.class, () -> ingestionService.ingest(file));
+        assertThrows(InvalidDocumentException.class, () -> ingestionService.ingest(file, 15L));
         verifyNoInteractions(vectorStore);
     }
 

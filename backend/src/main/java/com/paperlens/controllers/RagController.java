@@ -1,5 +1,8 @@
 package com.paperlens.controllers;
 
+import com.paperlens.repositories.UserRepository;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.authentication.BadCredentialsException;
 import com.paperlens.dto.request.AskRequest;
 import com.paperlens.dto.response.AskResponse;
 import com.paperlens.dto.response.StreamToken;
@@ -18,7 +21,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
-
 @Slf4j
 @Tag(name = "RAG", description = "Ask questions that are answered only from the uploaded documents")
 @RestController
@@ -27,11 +29,17 @@ import reactor.core.publisher.Flux;
 public class RagController {
 
     private final RagService ragService;
+    private final UserRepository userRepository;
 
     @Operation(summary = "Ask a question and get a structured answer with citations")
     @PostMapping("/ask")
-    public ResponseEntity<AskResponse> ask(@Valid @RequestBody AskRequest request) {
-        return ResponseEntity.ok(ragService.ask(request.question()));
+    public ResponseEntity<AskResponse> ask(
+            @Valid @RequestBody AskRequest request,
+            @AuthenticationPrincipal String email) {
+
+        Long userId = getCurrentUserId(email);
+
+        return ResponseEntity.ok(ragService.ask(request.question(), userId));
     }
 
     /**
@@ -41,8 +49,14 @@ public class RagController {
      */
     @Operation(summary = "Ask a question and stream the answer as Server-Sent Events")
     @PostMapping(value = "/ask/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<ServerSentEvent<Object>> askStream(@Valid @RequestBody AskRequest request) {
-        StreamedAnswer answer = ragService.stream(request.question());
+    public Flux<ServerSentEvent<Object>> askStream(
+            @Valid @RequestBody AskRequest request,
+            @AuthenticationPrincipal String email) {
+
+        Long userId = getCurrentUserId(email);
+
+        StreamedAnswer answer = ragService.stream(request.question(), userId);
+
         return answer.tokens()
                 .map(text -> event("token", new StreamToken(text)))
                 .concatWith(Flux.just(event("citations", answer.citations())))
@@ -54,5 +68,10 @@ public class RagController {
 
     private static ServerSentEvent<Object> event(String name, Object data) {
         return ServerSentEvent.<Object>builder().event(name).data(data).build();
+    }
+    private Long getCurrentUserId(String email) {
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new BadCredentialsException("User not found"))
+                .getId();
     }
 }
