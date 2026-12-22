@@ -30,11 +30,11 @@ public class IngestionService {
 
     /** Metadata key holding the source file name; also read by RagService for source labels. */
     static final String FILENAME_KEY = "filename";
-
+    static final String USER_ID_KEY = "user_id";
     private final VectorStore vectorStore;
     private final TokenTextSplitter splitter = new TokenTextSplitter();
 
-    public UploadResponse ingest(MultipartFile file) {
+    public UploadResponse ingest(MultipartFile file,Long userId) {
         String filename = file.getOriginalFilename();
         if (file.isEmpty() || filename == null) {
             throw new InvalidDocumentException("File is empty");
@@ -49,10 +49,20 @@ public class IngestionService {
         if (chunks.isEmpty()) {
             throw new InvalidDocumentException("No text could be extracted from the file");
         }
-        chunks.forEach(chunk -> chunk.getMetadata().put(FILENAME_KEY, filename));
+        chunks.forEach(chunk -> {
+            chunk.getMetadata().put(FILENAME_KEY, filename);
+            chunk.getMetadata().put(USER_ID_KEY, userId);
+        });
 
         // Re-uploading a file replaces its previous chunks instead of duplicating them in search results.
-        vectorStore.delete(new FilterExpressionBuilder().eq(FILENAME_KEY, filename).build());
+        FilterExpressionBuilder builder = new FilterExpressionBuilder();
+
+        vectorStore.delete(
+                builder.and(
+                        builder.eq(USER_ID_KEY, userId),
+                        builder.eq(FILENAME_KEY, filename)
+                ).build()
+        );
         vectorStore.add(chunks); // embeds each chunk with the EmbeddingModel, then stores it
 
         log.info("Ingested '{}' as {} chunk(s)", filename, chunks.size());
