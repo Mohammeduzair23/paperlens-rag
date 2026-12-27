@@ -21,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 /** ETL: Extract (read file) -> Transform (split into chunks) -> Load (embed + store). */
 @Slf4j
@@ -34,7 +35,7 @@ public class IngestionService {
     private final VectorStore vectorStore;
     private final TokenTextSplitter splitter = new TokenTextSplitter();
 
-    public UploadResponse ingest(MultipartFile file,Long userId) {
+    public UploadResponse ingest(MultipartFile file, UUID userId) {
         String filename = file.getOriginalFilename();
         if (file.isEmpty() || filename == null) {
             throw new InvalidDocumentException("File is empty");

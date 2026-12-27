@@ -15,6 +15,7 @@ import reactor.core.publisher.Flux;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -46,7 +47,7 @@ public class RagService {
             List<String> citations) {
     }
 
-    public AskResponse ask(String question, Long userId) {
+    public AskResponse ask(String question, UUID userId) {
         List<Document> chunks = retrievalService.retrieve(question, userId);
         if (chunks.isEmpty()) {
             return noAnswer();
@@ -56,7 +57,7 @@ public class RagService {
         return toResponse(content, sourcesOf(chunks));
     }
 
-    public StreamedAnswer stream(String question, Long userId) {
+    public StreamedAnswer stream(String question, UUID userId) {
         List<Document> chunks = retrievalService.retrieve(question, userId);
         if (chunks.isEmpty()) {
             return new StreamedAnswer(Flux.just(NO_ANSWER), List.of());
