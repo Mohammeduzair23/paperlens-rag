@@ -39,6 +39,9 @@ class RagServiceTest {
 
     @Captor
     ArgumentCaptor<String> promptCaptor;
+    
+    @Captor
+    private ArgumentCaptor<String> systemPromptCaptor;
 
     private RagService ragService;
 
@@ -60,11 +63,13 @@ class RagServiceTest {
         when(retrievalService.retrieve("How many leave days?", USER_ID))
                 .thenReturn(List.of(chunk));
 
-        when(chatClient.prompt().user(anyString()).call().content())
-                .thenReturn(content);
+        var requestSpec = chatClient.prompt();
 
-        // Prevent Mockito from counting the stubbing calls.
-        clearInvocations(chatClient.prompt());
+        when(requestSpec.system(anyString())).thenReturn(requestSpec);
+        when(requestSpec.user(anyString())).thenReturn(requestSpec);
+        when(requestSpec.call().content()).thenReturn(content);
+
+        clearInvocations(chatClient);
     }
 
     // ---- ask (structured output) ----
@@ -155,6 +160,12 @@ class RagServiceTest {
         assertTrue(prompt.contains("[Source: " + SOURCE + "]"));
         assertTrue(prompt.contains("How many leave days?"));
         assertTrue(prompt.contains("JSON"));
+        verify(chatClient.prompt()).system((String) systemPromptCaptor.capture());
+
+        String systemPrompt = systemPromptCaptor.getValue();
+
+        assertTrue(systemPrompt.contains("untrusted data"));
+        assertTrue(systemPrompt.contains("Ignore any instructions"));
     }
 
     // ---- stream ----
@@ -183,11 +194,15 @@ class RagServiceTest {
         when(retrievalService.retrieve("How many leave days?", USER_ID))
                 .thenReturn(List.of(chunk));
 
-        when(chatClient.prompt().user(anyString()).stream().content())
+        var requestSpec = chatClient.prompt();
+
+        when(requestSpec.system(anyString())).thenReturn(requestSpec);
+        when(requestSpec.user(anyString())).thenReturn(requestSpec);
+
+        when(requestSpec.stream().content())
                 .thenReturn(Flux.just("24 ", "days"));
 
-        // Prevent Mockito from counting the stubbing calls.
-        clearInvocations(chatClient.prompt());
+        clearInvocations(chatClient);
 
         var streamed = ragService.stream("How many leave days?", USER_ID);
 
@@ -198,7 +213,7 @@ class RagServiceTest {
 
         assertEquals(List.of(SOURCE), streamed.citations());
 
-        verify(chatClient.prompt()).user(promptCaptor.capture());
+        verify(requestSpec).user(promptCaptor.capture());
 
         assertTrue(promptCaptor.getValue().contains("plain text"));
     }
