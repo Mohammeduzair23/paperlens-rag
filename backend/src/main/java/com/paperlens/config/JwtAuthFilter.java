@@ -27,9 +27,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (header != null && header.startsWith(BEARER_PREFIX)) {
-            jwtService.extractEmail(header.substring(BEARER_PREFIX.length())).ifPresent(email ->
+            jwtService.parse(header.substring(BEARER_PREFIX.length())).ifPresent(user ->
                     SecurityContextHolder.getContext().setAuthentication(
-                            new UsernamePasswordAuthenticationToken(email, null, List.of())));
+                            new UsernamePasswordAuthenticationToken(user, null, List.of())));
         }
         chain.doFilter(request, response);
     }
