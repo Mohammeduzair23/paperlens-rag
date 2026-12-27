@@ -16,11 +16,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.codec.ServerSentEvent;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
+
+import java.util.UUID;
+
 @Slf4j
 @Tag(name = "RAG", description = "Ask questions that are answered only from the uploaded documents")
 @RestController
@@ -37,7 +41,7 @@ public class RagController {
             @Valid @RequestBody AskRequest request,
             @AuthenticationPrincipal String email) {
 
-        Long userId = getCurrentUserId(email);
+        UUID userId = getCurrentUserId(email);
 
         return ResponseEntity.ok(ragService.ask(request.question(), userId));
     }
@@ -53,7 +57,7 @@ public class RagController {
             @Valid @RequestBody AskRequest request,
             @AuthenticationPrincipal String email) {
 
-        Long userId = getCurrentUserId(email);
+        UUID userId = getCurrentUserId(email);
 
         StreamedAnswer answer = ragService.stream(request.question(), userId);
 
@@ -69,7 +73,7 @@ public class RagController {
     private static ServerSentEvent<Object> event(String name, Object data) {
         return ServerSentEvent.<Object>builder().event(name).data(data).build();
     }
-    private Long getCurrentUserId(String email) {
+    private UUID getCurrentUserId(String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new BadCredentialsException("User not found"))
                 .getId();

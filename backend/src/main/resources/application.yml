@@ -28,7 +28,7 @@ spring:
   jpa:
     open-in-view: false   # don't hold a DB connection for the whole request
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     properties:
       hibernate:
         jdbc:

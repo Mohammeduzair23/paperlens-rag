@@ -11,6 +11,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
+
 /** Finds the document chunks relevant to a question. */
 @Slf4j
 @Service
@@ -23,7 +25,7 @@ public class RetrievalService {
     private final VectorStore vectorStore;
     private final RagProperties ragProperties;
 
-    public List<Document> retrieve(String question, Long userId) {
+    public List<Document> retrieve(String question, UUID userId) {
 
         FilterExpressionBuilder builder = new FilterExpressionBuilder();
 

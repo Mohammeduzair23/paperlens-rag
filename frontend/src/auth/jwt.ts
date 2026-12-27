@@ -1,6 +1,8 @@
 export interface JwtClaims {
-  /** The user's email. */
+  /** The user's immutable id (a UUID). */
   sub: string
+  /** The user's email, for display. */
+  email: string
   /** Expiry as seconds since the epoch. */
   exp: number
 }
@@ -15,8 +17,8 @@ export function parseJwt(token: string): JwtClaims | null {
     const binary = atob(payload.replace(/-/g, '+').replace(/_/g, '/'))
     const json = new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)))
     const claims = JSON.parse(json) as Partial<JwtClaims>
-    return typeof claims.sub === 'string' && typeof claims.exp === 'number'
-      ? { sub: claims.sub, exp: claims.exp }
+    return typeof claims.sub === 'string' && typeof claims.email === 'string' && typeof claims.exp === 'number'
+      ? { sub: claims.sub, email: claims.email, exp: claims.exp }
       : null
   } catch {
     return null

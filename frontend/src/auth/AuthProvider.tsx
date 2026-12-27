@@ -65,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthContextValue>(
     () => ({
-      email: token ? (parseJwt(token)?.sub ?? null) : null,
+      email: token ? (parseJwt(token)?.email ?? null) : null,
       isAuthenticated: token !== null,
       notice,
       login,
