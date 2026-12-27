@@ -100,7 +100,43 @@ class IngestionServiceTest {
         assertThrows(InvalidDocumentException.class, () -> ingestionService.ingest(file, 15L));
         verifyNoInteractions(vectorStore);
     }
+    @Test
+    void longTextFileIsSplitIntoMultipleChunks() {
+    	String content = """
+    	        Employee ID: EMP101.
+    	        Employee Name: Alex Morgan.
+    	        Department: Finance.
+    	        Office Location: Hyderabad.
+    	        Designation: Software Engineer.
+    	        Primary Programming Language: Java.
+    	        Experience: 3 years.
 
+    	        The employee works with the enterprise application development team.
+    	        The employee is responsible for maintaining financial reporting systems.
+    	        The employee also participates in code reviews and software testing.
+
+    	        """.repeat(30);
+
+        var file = new MockMultipartFile(
+                "file",
+                "employee.txt",
+                "text/plain",
+                content.getBytes()
+        );
+
+        ingestionService.ingest(file, 15L);
+
+        verify(vectorStore).add(captor.capture());
+
+        List<Document> stored = captor.getValue();
+        
+        assertTrue(stored.size() > 1);
+
+        for (Document chunk : stored) {
+            assertTrue(chunk.getText().length() > 5);
+        }
+    }
+    
     private byte[] samplePdf(String text) throws IOException {
         try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             PDPage page = new PDPage();
