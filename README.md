@@ -1,7 +1,7 @@
 # PaperLens RAG
 
 PaperLens is a full-stack Retrieval-Augmented Generation (RAG) document assistant built with Spring Boot, Spring AI, React, Ollama, and PostgreSQL with pgvector.
-
+ 
 Users can register or log in, upload PDF or TXT documents, chat with the document library, and receive answers that include source filenames and PDF page citations. Answers are generated only from relevant document chunks retrieved by the vector database.
 
 Built for the Axlero Java Development (Spring Boot) internship, Project 2: *High-Level AI - Enterprise RAG Document Assistant*.
